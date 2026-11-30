@@ -1,0 +1,14 @@
+"""WSGI entry point.
+
+Usage:
+    flask run                       (with FLASK_APP=wsgi.py)
+    gunicorn wsgi:app               (or any WSGI server)
+"""
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from app import create_app  # noqa: E402
+
+app = create_app()
