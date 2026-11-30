@@ -1,0 +1,28 @@
+/*
+ * Global stylesheet - Tailwind CSS v4 + MUI coexistence (REQ-001, REQ-003).
+ *
+ * Cascade layer order (lowest -> highest priority):
+ *   theme       Tailwind design tokens (CSS variables)
+ *   base        Tailwind Preflight reset
+ *   mui         All MUI / Emotion styles incl. CssBaseline (StyledEngineProvider enableCssLayer)
+ *   components  Reserved for project component classes
+ *   utilities   Tailwind utility classes
+ *
+ * Consequences:
+ *   - MUI's CssBaseline and component styles always win over Preflight.
+ *   - Tailwind utilities always win over MUI component styles, so className
+ *     utilities on MUI components apply predictably without `!important`.
+ *   - The order is fixed by this first statement, independent of the order in
+ *     which <style>/<link> tags are injected (dev vs. production build).
+ */
+@layer theme, base, mui, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Tokens mirrored from src/theme/theme.js (source of truth). Keep in sync. */
+@theme {
+  --color-primary: #1976d2;
+  --color-secondary: #9c27b0;
+}
