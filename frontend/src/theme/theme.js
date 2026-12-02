@@ -1,57 +1,27 @@
-import { createTheme } from '@mui/material/styles';
+import { createTheme, responsiveFontSizes } from '@mui/material/styles';
 
-const systemFontStack = [
-  '-apple-system',
-  'BlinkMacSystemFont',
-  '"Segoe UI"',
-  'Roboto',
-  '"Helvetica Neue"',
-  'Arial',
-  'sans-serif',
-  '"Apple Color Emoji"',
-  '"Segoe UI Emoji"',
-  '"Segoe UI Symbol"',
-].join(',');
-
-export const theme = createTheme({
+// Shared breakpoint scale; must match tailwind.config.js screens.
+const baseTheme = createTheme({
   breakpoints: {
-    values: {
-      xs: 0,
-      sm: 600,
-      md: 768,
-      lg: 1200,
-      xl: 1536,
-    },
+    values: { xs: 0, sm: 600, md: 768, lg: 1200, xl: 1536 },
   },
   palette: {
     mode: 'light',
-    primary: {
-      main: '#424242',
-      contrastText: '#ffffff',
-    },
-    secondary: {
-      main: '#757575',
-      contrastText: '#ffffff',
-    },
-    background: {
-      default: '#fafafa',
-      paper: '#ffffff',
-    },
-    text: {
-      primary: '#212121',
-      secondary: '#616161',
-    },
+    primary: { main: '#37474f' },
+    secondary: { main: '#607d8b' },
+    background: { default: '#fafafa', paper: '#ffffff' },
   },
   typography: {
-    fontFamily: systemFontStack,
-    h1: {
-      fontSize: '2.5rem',
-      fontWeight: 600,
-      lineHeight: 1.2,
-    },
-    button: {
-      textTransform: 'none',
-      fontWeight: 600,
-    },
+    fontFamily: ['Roboto', 'Helvetica', 'Arial', 'sans-serif'].join(','),
+    h1: { fontSize: '2.75rem', fontWeight: 500, lineHeight: 1.2 },
+    body1: { fontSize: '1rem', lineHeight: 1.6 },
   },
 });
+
+// Scale headings down on small screens centrally instead of per page.
+const theme = responsiveFontSizes(baseTheme, {
+  breakpoints: ['sm', 'md', 'lg'],
+  factor: 2.5,
+});
+
+export default theme;

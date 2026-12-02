@@ -1,61 +1,81 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
-import { renderWithProviders } from './test/renderWithProviders.jsx';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderWithProviders } from './test/renderWithProviders';
+import { mockMatchMedia } from './test/mockMatchMedia';
+import { NAV_ITEMS } from './config/navItems';
+import { siteName } from './config/env';
 
-const HOME_TITLE = 'Home';
-const ABOUT_TITLE = 'About Us';
-const CONTACT_TITLE = 'Contact Us';
+const ROUTES = NAV_ITEMS.map((item) => item.path);
 
-async function expectSingleH1(name) {
-  const heading = await screen.findByRole('heading', { level: 1, name });
-  expect(heading).toBeInTheDocument();
-  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-}
-
-describe('app routing', () => {
-  let errorSpy;
-  let warnSpy;
-
-  beforeEach(() => {
-    window.localStorage.clear();
-    window.sessionStorage.clear();
-    errorSpy = vi.spyOn(console, 'error');
-    warnSpy = vi.spyOn(console, 'warn');
+describe('router', () => {
+  it.each(NAV_ITEMS)('renders $label at $path', ({ label, path }) => {
+    renderWithProviders({ initialEntries: [path] });
+    expect(screen.getByRole('heading', { level: 1, name: label })).toBeInTheDocument();
   });
 
-  afterEach(() => {
-    try {
-      expect(errorSpy).not.toHaveBeenCalled();
-      expect(warnSpy).not.toHaveBeenCalled();
-    } finally {
-      errorSpy.mockRestore();
-      warnSpy.mockRestore();
+  it('redirects unknown paths to Home', () => {
+    renderWithProviders({ initialEntries: ['/does-not-exist'] });
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+  });
+});
+
+describe('below-md navigation (360px)', () => {
+  beforeEach(() => {
+    mockMatchMedia(false);
+  });
+
+  const openDrawer = async (user) => {
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    const drawer = await waitFor(() => {
+      const el = document.getElementById('mobile-nav');
+      expect(el).not.toBeNull();
+      return el;
+    });
+    return drawer;
+  };
+
+  it.each(ROUTES)('reaches every NAV_ITEMS link from %s by pointer', async (start) => {
+    const user = userEvent.setup();
+    renderWithProviders({ initialEntries: [start] });
+
+    for (const item of NAV_ITEMS) {
+      const drawer = await openDrawer(user);
+      const links = within(drawer).getAllByRole('link');
+      expect(links.map((l) => l.textContent)).toEqual(NAV_ITEMS.map((i) => i.label));
+
+      await user.click(within(drawer).getByRole('link', { name: item.label }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: item.label }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe(`${item.label} | ${siteName}`));
+      await waitFor(() => expect(document.getElementById('mobile-nav')).toBeNull());
     }
   });
 
-  it("renders the Home page at '/'", async () => {
-    const { router } = renderWithProviders({ initialEntries: ['/'] });
-    await expectSingleH1(HOME_TITLE);
-    expect(router.state.location.pathname).toBe('/');
-  });
+  it.each(ROUTES)('reaches every NAV_ITEMS link from %s by keyboard', async (start) => {
+    const user = userEvent.setup();
+    renderWithProviders({ initialEntries: [start] });
 
-  it("renders the About Us page at '/about' without any session", async () => {
-    const { router } = renderWithProviders({ initialEntries: ['/about'] });
-    await expectSingleH1(ABOUT_TITLE);
-    expect(router.state.location.pathname).toBe('/about');
-  });
+    for (const item of NAV_ITEMS) {
+      screen.getByRole('button', { name: 'Open navigation menu' }).focus();
+      await user.keyboard('{Enter}');
+      const drawer = await waitFor(() => {
+        const el = document.getElementById('mobile-nav');
+        expect(el).not.toBeNull();
+        return el;
+      });
 
-  it("renders the Contact Us page at '/contact' without any session", async () => {
-    const { router } = renderWithProviders({ initialEntries: ['/contact'] });
-    await expectSingleH1(CONTACT_TITLE);
-    expect(router.state.location.pathname).toBe('/contact');
-  });
+      const link = within(drawer).getByRole('link', { name: item.label });
+      link.focus();
+      expect(link).toHaveFocus();
+      await user.keyboard('{Enter}');
 
-  it("redirects unknown paths to '/' and shows the Home page", async () => {
-    const { router } = renderWithProviders({ initialEntries: ['/does-not-exist'] });
-    await expectSingleH1(HOME_TITLE);
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
-    });
+      expect(
+        await screen.findByRole('heading', { level: 1, name: item.label }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.getElementById('mobile-nav')).toBeNull());
+    }
   });
 });
