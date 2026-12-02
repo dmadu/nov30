@@ -1,58 +1,40 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import AppBar from '@mui/material/AppBar';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
+import Drawer from '@mui/material/Drawer';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
-import Toolbar from '@mui/material/Toolbar';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import { NAV_ITEMS } from '../config/navItems';
 import { siteName } from '../config/env';
 
-const MOBILE_NAV_ID = 'mobile-nav';
-
-const inlineActiveSx = {
-  '&.active': {
-    bgcolor: 'primary.dark',
-    fontWeight: 'fontWeightBold',
-  },
-};
-
-const drawerActiveSx = {
-  '&.active': {
-    bgcolor: 'action.selected',
-    color: 'primary.main',
-  },
-};
+const activeSx = { '&.active': { fontWeight: 'fontWeightBold', textDecoration: 'underline' } };
 
 export default function NavBar() {
   const theme = useTheme();
-  const isDesktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
+  const [open, setOpen] = useState(false);
 
-  const handleDrawerOpen = () => {
-    setDrawerOpen(true);
-  };
-
-  const handleDrawerClose = () => {
-    setDrawerOpen(false);
-  };
+  const closeDrawer = () => setOpen(false);
 
   return (
-    <AppBar position="static">
-      <Toolbar className="gap-2">
-        <Typography variant="h6" component="div" noWrap className="min-w-0 flex-1">
-          {siteName}
-        </Typography>
+    <AppBar position="static" color="primary">
+      <Toolbar className="gap-2 md:gap-4">
+        <div className="min-w-0 flex-1">
+          <Typography variant="h6" component="p" noWrap title={siteName}>
+            {siteName}
+          </Typography>
+        </div>
         {isDesktop ? (
-          <nav aria-label="Main" className="flex shrink-0 gap-1">
+          <nav aria-label="Main" className="flex shrink-0 gap-1 lg:gap-2">
             {NAV_ITEMS.map((item) => (
               <Button
                 key={item.path}
@@ -60,8 +42,7 @@ export default function NavBar() {
                 to={item.path}
                 end={item.path === '/'}
                 color="inherit"
-                className="whitespace-nowrap"
-                sx={inlineActiveSx}
+                sx={activeSx}
               >
                 {item.label}
               </Button>
@@ -69,24 +50,20 @@ export default function NavBar() {
           </nav>
         ) : (
           <>
-            <IconButton
-              color="inherit"
-              edge="end"
-              aria-label="Open navigation menu"
-              aria-controls={MOBILE_NAV_ID}
-              aria-expanded={drawerOpen ? 'true' : 'false'}
-              onClick={handleDrawerOpen}
-              className="shrink-0"
-            >
-              <MenuIcon />
-            </IconButton>
-            <Drawer
-              id={MOBILE_NAV_ID}
-              anchor="right"
-              open={drawerOpen}
-              onClose={handleDrawerClose}
-            >
-              <nav aria-label="Mobile main" className="w-64 max-w-full">
+            <div className="shrink-0">
+              <IconButton
+                color="inherit"
+                edge="end"
+                aria-label="Open navigation menu"
+                aria-expanded={open ? 'true' : 'false'}
+                aria-controls="mobile-nav"
+                onClick={() => setOpen(true)}
+              >
+                <MenuIcon />
+              </IconButton>
+            </div>
+            <Drawer id="mobile-nav" anchor="right" open={open} onClose={closeDrawer}>
+              <nav aria-label="Main" className="w-64 max-w-full">
                 <List>
                   {NAV_ITEMS.map((item) => (
                     <ListItem key={item.path} disablePadding>
@@ -94,8 +71,8 @@ export default function NavBar() {
                         component={NavLink}
                         to={item.path}
                         end={item.path === '/'}
-                        onClick={handleDrawerClose}
-                        sx={drawerActiveSx}
+                        onClick={closeDrawer}
+                        sx={activeSx}
                       >
                         <ListItemText primary={item.label} />
                       </ListItemButton>
