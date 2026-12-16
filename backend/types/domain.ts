@@ -1,67 +1,28 @@
 /**
- * Shared backend domain types.
+ * Domain types shared across the RAD backend.
  *
- * These types are mirrored in frontend/src/api/types.ts. Keep both files in
- * sync: same names, same field names, same types.
- *
- * NOTE: backend/types is not part of the tsc emit list. Consumers must use
- * `import type` only.
+ * There is no database or ORM. Static data comes from sails.config
+ * (config/rad.ts, read only via sails.helpers.radConfig()) and from the
+ * placeholder-data helper. These types are mirrored in
+ * frontend/src/api/types.ts where the frontend needs them.
  */
 
-/**
- * Authenticated caller identity, built from validated Entra access token
- * claims and attached to the request as req.me.
- */
+/** Signed-in user, built from validated Entra access token claims (req.me). */
 export interface UserIdentity {
-  /** Entra object id of the user. */
   oid: string;
-  /** Entra tenant id. */
   tid: string;
-  /** Display name from the token. */
   name: string;
-  /** preferred_username | email | upn. */
+  /** preferred_username | email | upn */
   email: string;
   /** Union of the roles and groups claims, deduplicated. */
   roles: string[];
-  /** Raw access token. Used for OBO only. Never logged or returned. */
+  /** Raw access token. Used for OBO only; never logged or returned. */
   rawToken: string;
 }
 
-/**
- * Public client configuration returned by GET /api/client-config.
- * Contains no secrets.
- */
-export interface ClientConfig {
-  tenantId: string;
-  spaClientId: string;
-  apiScope: string;
-  apiBaseUrl: string;
-}
-
-/** Allowed API error codes. */
-export type ApiErrorCode =
-  | 'unauthorized'
-  | 'forbidden'
-  | 'not_found'
-  | 'bad_request'
-  | 'upstream_error'
-  | 'server_error';
-
-/** Standard API error body. */
-export interface ApiErrorBody {
-  error: {
-    code: ApiErrorCode;
-    message: string;
-  };
-}
-
-/** Lifecycle status of a placeholder project. */
 export type ProjectStatus = 'active' | 'archived';
 
-/** Workflow status of a placeholder task. */
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
-
-/** Placeholder project (static data from the placeholder-data helper). */
+/** Placeholder project, static from the placeholder-data helper. */
 export interface Project {
   id: string;
   name: string;
@@ -71,17 +32,18 @@ export interface Project {
   updatedAt: string;
 }
 
-/** Placeholder task. Belongs to a Project via projectId. */
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+
+/** Placeholder task, belongs to a Project. */
 export interface Task {
   id: string;
   projectId: string;
   title: string;
   status: TaskStatus;
-  /** ISO 8601 timestamp, or null when the task has no due date. */
+  /** ISO 8601 date or null. */
   dueDate: string | null;
 }
 
-/** Payload returned by GET /api/dashboard. */
 export interface DashboardData {
   user: {
     oid: string;
@@ -90,4 +52,72 @@ export interface DashboardData {
     roles: string[];
   };
   welcomeName: string;
+}
+
+export interface DirectLineTokenResponse {
+  token: string;
+  conversationId?: string;
+  /** Seconds until the token expires. */
+  expiresIn: number;
+}
+
+export interface GraphProfile {
+  id: string;
+  displayName: string | null;
+  mail: string | null;
+  userPrincipalName: string | null;
+  jobTitle: string | null;
+  officeLocation: string | null;
+}
+
+export interface ClientConfig {
+  tenantId: string;
+  spaClientId: string;
+  apiScope: string;
+  apiBaseUrl: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* RAD configuration (sails.config.rad, maintained in config/rad.ts)   */
+/* ------------------------------------------------------------------ */
+
+/** A category; has many NewsSource, Tool and KnowledgeBaseEntry items. */
+export interface Category {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/** A news source; belongs to a Category via categoryId. */
+export interface NewsSource {
+  id: string;
+  name: string;
+  url: string;
+  categoryId: string;
+}
+
+/** A tool; belongs to a Category via categoryId. */
+export interface Tool {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  categoryId: string;
+}
+
+/** A knowledge base entry; belongs to a Category via categoryId. */
+export interface KnowledgeBaseEntry {
+  id: string;
+  title: string;
+  summary: string;
+  url: string;
+  categoryId: string;
+}
+
+/** The complete RAD configuration exposed as sails.config.rad. */
+export interface RadConfig {
+  categories: Category[];
+  newsSources: NewsSource[];
+  tools: Tool[];
+  knowledgeBase: KnowledgeBaseEntry[];
 }
