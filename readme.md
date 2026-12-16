@@ -1,34 +1,53 @@
 # RAD
 
-RAD is a single Docker image that hosts a stateless Sails.js (TypeScript) REST API under `/api` and serves the built React SPA from the same origin.
+RAD is a single Docker image that hosts a stateless Sails.js (TypeScript) REST API under `/api` and serves the built React SPA from the same origin. Users sign in with Microsoft Entra ID (federated with UTS Okta) using MSAL (Auth Code + PKCE); the SPA calls the API with `Authorization: Bearer <access token>`. There is no database, no session and no server-side state.
 
-- Users sign in with Microsoft Entra ID single sign-on, which is federated with UTS Okta. The SPA uses MSAL (Auth Code + PKCE).
-- The API validates `Authorization: Bearer` access tokens with jose. User groups and roles in the Entra token drive authorisation.
-- An embedded Copilot panel uses SSO and page context through a Direct Line token for the signed-in user.
-- News sources, tools, the knowledge base and categories are kept in the RAD configuration file (`backend/config/rad.ts`).
-- There is no database, no session and no server-side state.
-
-See `docs/ARCHITECTURE.md` for the approved architecture.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the approved architecture.
 
 ## Repository layout
 
-- `backend/` - Sails app (TypeScript). `tsc` compiles it to `backend/dist/`, which keeps the Sails layout.
+- `backend/` - Sails.js 1.5 API (TypeScript, actions2 only).
 - `frontend/` - React 18 + Vite 5 SPA.
-- `Dockerfile` - multi-stage production image.
-- `.env.example` - documents every environment variable.
+- `Dockerfile` - multi-stage build (frontend build, backend build, runtime on `node:20-alpine`).
+- `.github/workflows/ci.yml` - pull request CI pipeline.
+- `.env.example` - every environment variable, documented, with no real values.
 
-The project uses npm workspaces (`backend` and `frontend`).
+## Prerequisites
 
-## Local development
+- Node.js 20 (see `.nvmrc`; run `nvm use`).
+- npm (bundled with Node 20).
+- Docker (for building and running the image).
 
-Requirements: Node.js 20 LTS and npm.
+## Setup
 
 ```bash
+nvm use
 npm ci
-cp .env.example .env   # then fill in the values
+cp .env.example .env   # fill in values for local development only; never commit .env
 ```
 
-Root scripts run against both workspaces:
+The project uses npm workspaces (`backend`, `frontend`). Install once at the repository root.
+
+## Environment variables
+
+All variables are documented in `.env.example`. They are read only in `backend/lib/env.ts` (and `backend/config/`) and exposed to the app through `sails.config.custom`. A missing required variable stops the lift with `Missing required environment variable: NAME`.
+
+Key variables: `PORT` (default 1337), `NODE_ENV`, `LOG_LEVEL`, `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_API_AUDIENCE`, `ENTRA_CLIENT_SECRET`, `ENTRA_SPA_CLIENT_ID`, `ENTRA_API_SCOPE`, `DIRECTLINE_SECRET`, `DIRECTLINE_ENDPOINT`, `GRAPH_BASE_URL`.
+
+Secrets are never placed in the frontend bundle, never logged and never committed.
+
+## Development
+
+- Backend: `npm run dev --workspace=backend` (if available) or build and run `node dist/app.js` from `backend/`.
+- Frontend: `npm run dev --workspace=frontend`; the Vite dev server proxies `/api` to `http://localhost:1337`.
+
+## Mandatory convention: actions2 only
+
+Every backend controller must be an actions2 action in `backend/api/controllers/<area>/<verb>.ts` (with `friendlyName`, `description`, `inputs`, `exits`, `fn`). Classic controllers are forbidden. Blueprints are disabled; every route is declared explicitly in `backend/config/routes.ts`. Logic shared by more than one action belongs in `backend/api/helpers`.
+
+## Scripts
+
+Each workspace provides `lint`, `typecheck`, `test` and `build`. The root scripts run them for both workspaces:
 
 ```bash
 npm run lint
@@ -37,85 +56,71 @@ npm test
 npm run build
 ```
 
-The Vite dev server proxies `/api` to `http://localhost:1337`.
+Per workspace:
 
-## Environment variables
-
-All configuration comes from runtime environment variables. Read them only through `backend/lib/env.ts` (`requireEnv` / `optionalEnv`) and `sails.config.custom`. `.env.example` lists every variable with placeholder values only.
-
-`requireEnv` **fails fast at lift**: if a required variable is missing, Sails does not start and logs:
-
+```bash
+npm run <script> --workspace=backend
+npm run <script> --workspace=frontend
 ```
-Missing required environment variable: NAME
-```
-
-Never commit `.env`. `.gitignore` and `.dockerignore` both exclude it.
-
-## Backend conventions
-
-- **Every controller must be an actions2 action** (`friendlyName`, `description`, `inputs`, `exits`, `fn`) under `backend/api/controllers/<area>/<verb>.ts`. Classic controllers are forbidden.
-- Every route is declared explicitly in `backend/config/routes.ts`. Blueprints are off.
-- SPA routes (`GET /`, `GET /dashboard`) map to `spa/serve-index`. Add each new client route to `routes.ts`, otherwise it returns 404.
-- Error bodies are always `{ "error": { "code", "message" } }`.
-- Put shared logic in `backend/api/helpers`.
 
 ## Docker
 
-The root `Dockerfile` builds one production image on `node:20-alpine` in three stages:
-
-1. `frontend-build` - `npm ci`, then `npm run build -w frontend` (Vite). Output: `frontend/dist`.
-2. `backend-build` - `npm ci`, then `npm run build -w backend` (tsc). Output: `backend/dist`, with the Sails layout and `.sailsrc`.
-3. `runtime` - backend production dependencies only (`npm ci --omit=dev --workspace=backend`), `backend/dist`, and the SPA copied into `backend/public`. It runs as `USER node`, exposes `1337`, starts with `node dist/app.js` from `/app/backend`, and has a `HEALTHCHECK` on `GET /api/health`.
-
-No secrets, `.env` files or app settings are baked into the image. The only `ENV` is the non-secret `NODE_ENV=production` default. All other configuration is injected at runtime. No database is required or defined.
-
-### Build
-
 ```bash
 docker build -t rad .
+docker run --env-file .env -p 1337:1337 rad
 ```
 
-### Run
+The runtime runs as `USER node`, exposes port 1337 and has a `HEALTHCHECK` on `GET /api/health`.
 
-Create `.env` from `.env.example` and fill in the required variables, then run:
+## Continuous Integration
+
+CI is defined in `.github/workflows/ci.yml` and runs on GitHub Actions.
+
+### Trigger
+
+The workflow runs on every `pull_request`. It has a single job on `ubuntu-latest` using Node 20 (matching `.nvmrc`), with npm caching keyed on the root `package-lock.json`. Workflow permissions are limited to `contents: read`.
+
+### Step order
+
+1. Checkout and set up Node 20.
+2. `npm ci` at the repository root (installs both workspaces from the lockfile).
+3. Backend lint, Backend typecheck, Backend test.
+4. Frontend lint, Frontend typecheck, Frontend test (non-watch; `CI=true` is set for the job).
+5. Backend build, Frontend build.
+6. Docker build: `docker build -t rad:ci .` (the image is not pushed and no registry login happens).
+
+Each step is named separately so the failing step is obvious in the PR checks. No step uses `continue-on-error`; any non-zero exit fails the job and marks the PR as failing.
+
+### No secrets
+
+The workflow references no GitHub secrets, no `.env` file and no real Entra, Direct Line or Graph credentials. Backend tests set their environment from `backend/test/support/env-fixtures.ts` and validate tokens signed by the local keypair in `backend/test/support/test-tokens.ts`, with `backend/lib/jwks.ts` stubbed to a local JWKS, so no request is made to `login.microsoftonline.com`. External HTTP and MSAL calls are stubbed with sinon.
+
+### Reproducing CI locally
+
+From a clean clone, with no `.env` file present:
 
 ```bash
-docker run --rm -p 1337:1337 --env-file .env rad
+nvm use
+npm ci
+npm run lint
+npm run typecheck
+CI=true npm test
+npm run build
+docker build -t rad:ci .
 ```
 
-Adding `--init` gives clean signal handling, for example on Ctrl+C:
+To run the exact per-workspace steps the pipeline runs:
 
 ```bash
-docker run --rm --init -p 1337:1337 --env-file .env rad
+npm run lint --workspace=backend
+npm run typecheck --workspace=backend
+npm run test --workspace=backend
+npm run lint --workspace=frontend
+npm run typecheck --workspace=frontend
+CI=true npm run test --workspace=frontend
+npm run build --workspace=backend
+npm run build --workspace=frontend
+docker build -t rad:ci .
 ```
 
-The application is then available at:
-
-- `http://localhost:1337/` and `http://localhost:1337/dashboard` - the SPA (`index.html`)
-- `http://localhost:1337/assets/*` - SPA static assets
-- `http://localhost:1337/api/health` - health check (public)
-- `http://localhost:1337/api/client-config` - public client configuration (no secrets)
-- Protected `/api/*` routes - these require `Authorization: Bearer <token>` and return 401 without it.
-
-**Missing variables:** `requireEnv` fails fast at lift. If any required variable from `.env.example` is missing, the container exits with `Missing required environment variable: NAME`.
-
-**Custom port:** if you set `PORT` to another value, map that port instead, for example `-p 8080:8080 -e PORT=8080`. The healthcheck follows `PORT`.
-
-### Health and inspection
-
-```bash
-docker ps                                   # STATUS shows (healthy) after the start period
-docker inspect rad --format '{{.Config.User}} {{json .Config.ExposedPorts}} {{json .Config.Healthcheck}}'
-docker inspect rad --format '{{json .Config.Env}}'   # no secret-bearing entries
-docker history rad                          # no secrets in any layer
-docker run --rm --entrypoint sh rad -c 'whoami; ls -a /app/backend; ls /app/node_modules | grep -E "^(typescript|mocha|vite)$" || echo "no dev deps"'
-```
-
-### Future split into separate containers
-
-The single image is structured so it can later be split into two containers:
-
-- a **frontend (static) container**: the `frontend-build` stage output (`frontend/dist`) served by a static web server or CDN
-- an **API container**: the `runtime` stage without the copy into `backend/public`
-
-Each stage is self-contained and commented in the `Dockerfile` to make that split straightforward.
+Optionally validate the workflow syntax with `actionlint .github/workflows/ci.yml`.
