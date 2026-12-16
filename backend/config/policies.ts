@@ -1,11 +1,6 @@
-/**
- * Policy mappings (sails.config.policies)
- *
- * Public endpoints are explicitly set to true. Authentication policies are added
- * by the token-auth task.
- */
-
-module.exports.policies = {
+export const policies = {
+  '*': ['isAuthenticated', 'hasRequiredRole'],
   'health/*': true,
   'client-config/*': true,
+  'spa/*': true,
 };
