@@ -1,40 +1,42 @@
-/**
- * Centralised user-facing text for the RAD SPA.
- * Components must not hard-code user-facing strings; add them here instead.
- */
+// All user-facing text lives here.
 export const strings = {
   app: {
-    title: 'RAD',
+    name: 'RAD',
+    loading: 'Loading…',
+  },
+  auth: {
+    signIn: 'Sign in',
+    signOut: 'Sign out',
+    signingIn: 'Signing you in…',
+    signInError: 'We could not sign you in. Please try again.',
+    accessDenied: 'You do not have access to this page.',
+    sessionExpired: 'Your session has expired. Please sign in again.',
   },
   home: {
     title: 'Welcome to RAD',
     intro: 'Sign in with your UTS account to continue.',
-    signIn: 'Sign in',
-  },
-  auth: {
-    signingIn: 'Signing you in…',
-    signOut: 'Sign out',
-    signInFailed: 'We could not sign you in. Please try again.',
-    sessionExpired: 'Your session has expired. Please sign in again.',
-    forbidden: 'You do not have access to this page.',
   },
   dashboard: {
     title: 'Dashboard',
     welcome: (name: string): string => `Welcome, ${name}`,
-    loading: 'Loading your dashboard…',
-    loadFailed: 'We could not load your dashboard. Please try again.',
+    loadError: 'We could not load your dashboard. Please try again.',
   },
   errors: {
     generic: 'Something went wrong. Please try again.',
+    notFound: 'The page you are looking for does not exist.',
   },
   chat: {
-    openButtonLabel: 'Open Copilot chat',
-    closeButtonLabel: 'Close Copilot chat',
-    panelTitle: 'Copilot chat',
-    panelPlaceholder: 'Copilot chat will appear here.',
+    title: 'Copilot',
+    openLabel: 'Open Copilot chat',
+    closeLabel: 'Close Copilot chat',
+    panelLabel: 'Copilot chat',
+    loading: 'Loading chat…',
+    connecting: 'Connecting to Copilot…',
+    tokenError: 'We could not connect to Copilot. Please try again.',
+    connectionDropped: 'The connection to Copilot was lost. Please try again.',
+    retry: 'Retry',
+    retryAriaLabel: 'Retry connecting to Copilot',
   },
 } as const;
-
-export type Strings = typeof strings;
 
 export default strings;

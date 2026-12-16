@@ -1,11 +1,77 @@
-/**
- * API types shared by the SPA.
- *
- * These mirror backend/types/domain.ts. Keep both files in sync: same names,
- * same field names, same types. Type-only declarations, no runtime code.
- */
+// Mirrors backend/types/domain.ts. Keep both in sync.
 
-/** Public client configuration returned by GET /api/client-config. */
+export interface Category {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface NewsSource {
+  id: string;
+  name: string;
+  url: string;
+  categoryId: string;
+}
+
+export interface Tool {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  categoryId: string;
+}
+
+export interface KnowledgeBaseEntry {
+  id: string;
+  title: string;
+  summary: string;
+  url: string;
+  categoryId: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  status: 'active' | 'archived';
+  updatedAt: string;
+}
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  status: 'todo' | 'in_progress' | 'done';
+  dueDate: string | null;
+}
+
+export interface DashboardUser {
+  oid: string;
+  name: string;
+  email: string;
+  roles: string[];
+}
+
+export interface DashboardData {
+  user: DashboardUser;
+  welcomeName: string;
+}
+
+export interface DirectLineTokenResponse {
+  token: string;
+  conversationId?: string;
+  expiresIn: number;
+}
+
+export interface GraphProfile {
+  id: string;
+  displayName: string | null;
+  mail: string | null;
+  userPrincipalName: string | null;
+  jobTitle: string | null;
+  officeLocation: string | null;
+}
+
 export interface ClientConfig {
   tenantId: string;
   spaClientId: string;
@@ -13,7 +79,10 @@ export interface ClientConfig {
   apiBaseUrl: string;
 }
 
-/** Allowed API error codes. */
+export interface ListResponse<T> {
+  items: T[];
+}
+
 export type ApiErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -22,47 +91,6 @@ export type ApiErrorCode =
   | 'upstream_error'
   | 'server_error';
 
-/** Standard API error body. */
 export interface ApiErrorBody {
-  error: {
-    code: ApiErrorCode;
-    message: string;
-  };
-}
-
-/** Lifecycle status of a placeholder project. */
-export type ProjectStatus = 'active' | 'archived';
-
-/** Workflow status of a placeholder task. */
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
-
-/** Placeholder project. */
-export interface Project {
-  id: string;
-  name: string;
-  description: string;
-  status: ProjectStatus;
-  /** ISO 8601 timestamp. */
-  updatedAt: string;
-}
-
-/** Placeholder task. Belongs to a Project via projectId. */
-export interface Task {
-  id: string;
-  projectId: string;
-  title: string;
-  status: TaskStatus;
-  /** ISO 8601 timestamp, or null when the task has no due date. */
-  dueDate: string | null;
-}
-
-/** Payload returned by GET /api/dashboard. */
-export interface DashboardData {
-  user: {
-    oid: string;
-    name: string;
-    email: string;
-    roles: string[];
-  };
-  welcomeName: string;
+  error: { code: ApiErrorCode; message: string };
 }
