@@ -1,0 +1,41 @@
+# Keep the Docker build context small. Never send secrets to the daemon.
+
+# Environment files (secrets). Only .env.example is allowed.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Dependencies: the image installs its own with npm ci.
+node_modules
+**/node_modules
+
+# Build output: the image builds its own.
+dist
+**/dist
+backend/public
+**/.tmp
+coverage
+**/coverage
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# VCS, CI and editor files
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+**/.DS_Store
+
+# Logs
+*.log
+**/*.log
+npm-debug.log*
+
+# Docker files themselves
+Dockerfile
+.dockerignore

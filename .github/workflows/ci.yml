@@ -1,0 +1,86 @@
+# Continuous Integration for RAD.
+#
+# Runs on every pull request. One job on Node 20 (the version pinned in .nvmrc):
+#   npm ci -> lint, typecheck, test (backend, frontend) -> build (backend, frontend) -> docker build
+#
+# This workflow does not use any GitHub secrets, .env files or real
+# Entra / Direct Line / Graph credentials. Backend tests set their env from
+# backend/test/support/env-fixtures.ts and verify tokens signed by
+# backend/test/support/test-tokens.ts against a stubbed lib/jwks.ts, so no
+# network call to login.microsoftonline.com is made.
+#
+# No step uses continue-on-error, so any failing step fails the job and the PR check.
+
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, typecheck, test, build and Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      # Forces non-interactive / non-watch behaviour in test runners (e.g. Vitest).
+      CI: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          # Must match .nvmrc (Node 20 LTS).
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Show tool versions
+        run: |
+          node --version
+          npm --version
+          docker --version
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Backend lint
+        run: npm run lint --workspace=backend
+
+      - name: Backend typecheck
+        run: npm run typecheck --workspace=backend
+
+      - name: Backend test
+        run: npm run test --workspace=backend
+
+      - name: Frontend lint
+        run: npm run lint --workspace=frontend
+
+      - name: Frontend typecheck
+        run: npm run typecheck --workspace=frontend
+
+      - name: Frontend test
+        run: npm run test --workspace=frontend
+
+      - name: Backend build
+        run: npm run build --workspace=backend
+
+      - name: Frontend build
+        run: npm run build --workspace=frontend
+
+      - name: Docker build
+        run: docker build -t rad:ci .
