@@ -1,4 +1,6 @@
-// Mirrors backend/types/domain.ts. Keep both in sync.
+/**
+ * API types mirrored from backend/types/domain.ts.
+ */
 
 export interface Category {
   id: string;
@@ -29,19 +31,23 @@ export interface KnowledgeBaseEntry {
   categoryId: string;
 }
 
+export type ProjectStatus = 'active' | 'archived';
+
 export interface Project {
   id: string;
   name: string;
   description: string;
-  status: 'active' | 'archived';
+  status: ProjectStatus;
   updatedAt: string;
 }
+
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
 
 export interface Task {
   id: string;
   projectId: string;
   title: string;
-  status: 'todo' | 'in_progress' | 'done';
+  status: TaskStatus;
   dueDate: string | null;
 }
 
@@ -83,7 +89,7 @@ export interface ListResponse<T> {
   items: T[];
 }
 
-export type ApiErrorCode =
+export type ErrorCode =
   | 'unauthorized'
   | 'forbidden'
   | 'not_found'
@@ -91,6 +97,9 @@ export type ApiErrorCode =
   | 'upstream_error'
   | 'server_error';
 
-export interface ApiErrorBody {
-  error: { code: ApiErrorCode; message: string };
+export interface ErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+  };
 }
