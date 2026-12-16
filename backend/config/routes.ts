@@ -1,22 +1,22 @@
 /**
  * Route Mappings
  *
- * Every API route is declared explicitly here. Blueprints (rest, shortcuts,
- * actions) are disabled, so any URL not listed returns 404.
- * Each route maps to an actions2 action: 'VERB /api/...': { action: '<area>/<verb>' }.
+ * Every route is declared explicitly. Blueprints are disabled.
+ * All /api routes must stay above the SPA routes.
  */
-
-const routes = {
-  // Public
+export const routes = {
+  // ---------------------------------------------------------------------------
+  // API routes
+  // ---------------------------------------------------------------------------
   'GET /api/health': { action: 'health/get' },
   'GET /api/client-config': { action: 'client-config/get' },
-
-  // Authenticated (default policies: isAuthenticated, hasRequiredRole)
   'GET /api/dashboard': { action: 'dashboard/get' },
+  'GET /api/projects': { action: 'projects/list' },
+  'GET /api/projects/:id': { action: 'projects/get' },
 
-  // SPA entry points (public)
+  // ---------------------------------------------------------------------------
+  // SPA routes (must remain below all /api routes)
+  // ---------------------------------------------------------------------------
   'GET /': { action: 'spa/serve-index' },
   'GET /dashboard': { action: 'spa/serve-index' },
 };
-
-module.exports.routes = routes;
