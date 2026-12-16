@@ -1,33 +1,40 @@
 /**
- * All user-facing text for the SPA. Components must not inline user text.
+ * Single source of all user-facing text in the RAD SPA.
+ * Components must not contain literal UI strings.
  */
 export const strings = {
   app: {
-    name: 'RAD',
-  },
-  nav: {
-    ariaLabel: 'Main navigation',
-    home: 'Home',
-    dashboard: 'Dashboard',
+    title: 'RAD',
+    fullTitle: 'Research Assistant Dashboard',
+    loading: 'Loading…',
+    skipToContent: 'Skip to main content',
   },
   home: {
     title: 'Welcome to RAD',
-    intro: 'Your hub for news, tools and knowledge across UTS.',
+    intro:
+      'RAD brings together your news sources, tools and knowledge base in one place. Sign in with your UTS account to continue.',
+    loginButton: 'Log in',
+    loginAriaLabel: 'Log in with your UTS account',
+    signingIn: 'Checking your sign-in…',
   },
   dashboard: {
     title: 'Dashboard',
-    placeholder: 'Your dashboard will appear here.',
-  },
-  notFound: {
-    title: 'Page not found',
-    message: 'The page you are looking for does not exist.',
+    placeholder: 'Your dashboard is coming soon.',
   },
   auth: {
-    loading: 'Loading RAD…',
-    configErrorTitle: 'Sign-in is unavailable',
-    configErrorMessage:
-      'We could not prepare UTS sign-in right now. Please refresh the page or try again later. If the problem continues, contact IT support.',
+    configLoadError: 'We could not load the sign-in configuration. Please try again later.',
+    signInFailed: 'Sign-in did not complete. Please try again.',
+    signInCancelled: 'Sign-in was cancelled.',
+    sessionExpired: 'Your session has expired. Please sign in again.',
+    retry: 'Try again',
+    signOut: 'Sign out',
+  },
+  errors: {
+    generic: 'Something went wrong. Please try again.',
+    notFound: 'The page you are looking for could not be found.',
   },
 } as const;
 
 export type Strings = typeof strings;
+
+export default strings;
