@@ -1,61 +1,62 @@
 /**
- * All user-facing text for the RAD SPA lives in this file (see docs/ARCHITECTURE.md).
- * Components must never hard-code wording or show raw MSAL/HTTP codes as the primary message.
+ * All user-facing text for the RAD SPA.
+ *
+ * Architecture rule: components never hard-code user-facing text. Everything
+ * visible to the user (labels, aria-labels, headings, errors) lives here.
  */
 export const strings = {
   app: {
     title: 'RAD',
     skipToContent: 'Skip to main content',
+    mainNavigationLabel: 'Main navigation',
+    loading: 'Loading…',
+    notFound: 'The page you are looking for could not be found.',
+  },
+  auth: {
+    signIn: 'Sign in',
+    signInAriaLabel: 'Sign in with your UTS account',
+    signOut: 'Sign out',
+    signOutAriaLabel: 'Sign out of RAD',
+    signingIn: 'Signing you in…',
+    signedInAs: (name: string): string => `Signed in as ${name}`,
+    errors: {
+      generic: 'We could not sign you in. Please try again.',
+      popupBlocked: 'Your browser blocked the sign-in window. Please allow pop-ups and try again.',
+      interactionRequired: 'Your session has expired. Please sign in again.',
+      configUnavailable: 'Sign-in is temporarily unavailable. Please try again later.',
+      forbidden: 'You do not have access to this area.',
+    },
   },
   home: {
     title: 'Welcome to RAD',
-    intro: 'Sign in with your UTS account to continue.',
-    signIn: 'Sign in',
-    signInAriaLabel: 'Sign in with your UTS account',
-    signingIn: 'Signing you in…',
-  },
-  layout: {
-    signOut: 'Sign out',
-    signOutAriaLabel: 'Sign out of RAD',
-    signedInAs: 'Signed in as',
-    navigation: 'Main navigation',
-    dashboardLink: 'Dashboard',
-  },
-  auth: {
-    checking: 'Checking your sign-in…',
-    loginFailed: 'We could not sign you in. Please try again.',
-    popupBlocked: 'Your browser blocked the sign-in window. Please allow pop-ups and try again.',
-    cancelled: 'Sign-in was cancelled.',
-    sessionExpired: 'Your session has expired. Please sign in again.',
-    genericError: 'Something went wrong while signing you in. Please try again.',
+    intro: 'Sign in with your UTS account to get started.',
   },
   dashboard: {
-    /** Template for the personalised welcome. `{name}` is replaced by formatDashboardWelcome. */
-    welcomeTemplate: 'Welcome back, {name}!',
-    genericWelcome: 'Welcome back!',
-    intro: 'Here is your RAD dashboard.',
+    title: 'Dashboard',
     loading: 'Loading your dashboard…',
-    errorTitle: 'We could not load your dashboard',
-    errorMessage: 'Something went wrong while loading your dashboard. Please refresh the page or try again later.',
+    loadError: 'We could not load your dashboard. Please try again later.',
+    welcome: (name: string): string => `Welcome, ${name}`,
+    profileHeading: 'Your profile',
+    nameLabel: 'Name',
+    emailLabel: 'Email',
+    rolesLabel: 'Roles',
+    noRoles: 'No roles assigned',
+    startWithIdea: {
+      label: 'Start with an Idea',
+      ariaLabel: 'Start with an Idea: open the Copilot chat and type your idea',
+    },
   },
   chat: {
-    open: 'Open Copilot chat',
-    close: 'Close Copilot chat',
-    loading: 'Starting Copilot…',
-    error: 'Copilot is unavailable right now. Please try again later.',
+    title: 'Copilot',
+    panelLabel: 'Copilot chat',
+    toggleLabel: 'Copilot chat',
+    toggleOpenText: 'Chat with Copilot',
+    toggleCloseText: 'Hide chat',
+    loading: 'Connecting to Copilot…',
+    error: 'Copilot chat is unavailable right now. Please try again later.',
   },
 } as const;
 
 export type Strings = typeof strings;
 
-/**
- * Builds the personalised dashboard welcome. Falls back to the generic welcome
- * when the name is missing, empty or whitespace only.
- */
-export function formatDashboardWelcome(name: string | null | undefined): string {
-  const trimmed = typeof name === 'string' ? name.trim() : '';
-  if (trimmed.length === 0) {
-    return strings.dashboard.genericWelcome;
-  }
-  return strings.dashboard.welcomeTemplate.replace('{name}', trimmed);
-}
+export default strings;
