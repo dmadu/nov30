@@ -1,0 +1,19 @@
+{
+  "name": "rad",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RAD - stateless Sails.js (TypeScript) API serving a React SPA with Entra ID SSO and an embedded Copilot panel.",
+  "engines": {
+    "node": ">=20 <21"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

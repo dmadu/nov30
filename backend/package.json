@@ -1,0 +1,40 @@
+{
+  "name": "rad-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RAD stateless Sails.js 1.5 REST API written in strict TypeScript.",
+  "main": "dist/app.js",
+  "engines": {
+    "node": ">=20 <21"
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint app.ts api config lib types test --ext .ts --no-error-on-unmatched-pattern",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build && mocha",
+    "start": "node dist/app.js",
+    "dev": "npm run build && concurrently -k -n tsc,app -c blue,green \"tsc -p tsconfig.json -w --preserveWatchOutput\" \"nodemon --watch dist --ext js --delay 1 dist/app.js\""
+  },
+  "dependencies": {
+    "sails": "^1.5.11"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.7",
+    "@types/node": "^20.14.0",
+    "@types/supertest": "^6.0.2",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "concurrently": "^8.2.2",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "mocha": "^10.7.3",
+    "nodemon": "^3.1.4",
+    "prettier": "^3.3.3",
+    "supertest": "^7.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.4.5"
+  }
+}
