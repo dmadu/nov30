@@ -1,79 +1,65 @@
 /**
- * Mocha root hooks: lift Sails once (environment 'test') and lower after the suite.
+ * Integration test harness: lifts the Sails app once and exposes the HTTP
+ * handler for supertest.
  */
-import * as fs from 'fs';
-import * as net from 'net';
-import * as path from 'path';
-import sailsModule = require('sails');
+import './env-fixtures';
+import path from 'path';
+import type { RequestListener } from 'http';
+import { Sails } from 'sails';
 
-const appPath = path.resolve(__dirname, '..', '..');
+const APP_PATH = path.resolve(__dirname, '..', '..');
 
-let app: SailsApp | undefined;
-let port = 0;
+let app: SailsApp | null = null;
+let lifting: Promise<SailsApp> | null = null;
 
-// lib/env.ts does not exist yet; later tasks add dummy env values here.
-process.env.NODE_ENV = 'test';
-
-function readSailsrcHooks(): Record<string, boolean> {
-  const raw = fs.readFileSync(path.join(appPath, '.sailsrc'), 'utf8');
-  const parsed = JSON.parse(raw) as { hooks?: Record<string, boolean> };
-  return parsed.hooks ?? {};
+export function liftApp(): Promise<SailsApp> {
+  if (!lifting) {
+    lifting = new Promise<SailsApp>((resolve, reject) => {
+      const instance = new Sails();
+      instance.lift(
+        {
+          appPath: APP_PATH,
+          port: 0,
+          log: { level: 'error' },
+        },
+        (err) => {
+          if (err) {
+            lifting = null;
+            reject(err);
+            return;
+          }
+          app = instance;
+          resolve(instance);
+        }
+      );
+    });
+  }
+  return lifting;
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.once('error', reject);
-    srv.listen(0, () => {
-      const addr = srv.address();
-      const found = typeof addr === 'object' && addr ? addr.port : 0;
-      srv.close(() => resolve(found));
-    });
+export function lowerApp(): Promise<void> {
+  const instance = app;
+  app = null;
+  lifting = null;
+  if (!instance) {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve, reject) => {
+    instance.lower((err) => (err ? reject(err) : resolve()));
   });
 }
 
-export function getSails(): SailsApp {
+export function getApp(): SailsApp {
   if (!app) {
-    throw new Error('Sails app is not lifted');
+    throw new Error('Sails app is not lifted; call liftApp() first');
   }
   return app;
 }
 
-export function getBaseUrl(): string {
-  return `http://127.0.0.1:${port}`;
+export function getHttpApp(): RequestListener {
+  const http = getApp().hooks.http;
+  if (!http) {
+    throw new Error('Sails http hook is not available');
+  }
+  return http.app;
 }
-
-export const mochaHooks = {
-  async beforeAll(this: Mocha.Context): Promise<void> {
-    this.timeout(60000);
-    port = await getFreePort();
-    const SailsCtor = sailsModule.constructor;
-    const instance = new SailsCtor();
-    await new Promise<void>((resolve, reject) => {
-      instance.lift(
-        {
-          appPath,
-          environment: 'test',
-          port,
-          log: { level: 'error' },
-          hooks: readSailsrcHooks(),
-          globals: { sails: true, _: false, async: false, models: false },
-          moduleloader: { sourceExt: ['js', 'ts'], configExt: ['js', 'json', 'ts'] },
-        },
-        (err) => (err ? reject(err) : resolve()),
-      );
-    });
-    app = instance;
-  },
-  async afterAll(this: Mocha.Context): Promise<void> {
-    this.timeout(30000);
-    if (!app) {
-      return;
-    }
-    const current = app;
-    await new Promise<void>((resolve, reject) => {
-      current.lower((err) => (err ? reject(err) : resolve()));
-    });
-    app = undefined;
-  },
-};
