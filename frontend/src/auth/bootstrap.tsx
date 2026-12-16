@@ -1,54 +1,54 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { PublicClientApplication } from '@azure/msal-browser';
 import { MsalProvider } from '@azure/msal-react';
-import type { IPublicClientApplication } from '@azure/msal-browser';
 import App from '../App';
+import type { ClientConfig } from '../api/types';
 import { strings } from '../content/strings';
-import { buildLoginRequest, createMsalInstance, resolveAuthConfig } from './msalConfig';
-import type { AuthConfig } from './msalConfig';
-import { selectActiveAccount } from './activeAccount';
 import { AuthConfigProvider } from './AuthConfigContext';
-import { AuthBootstrapError } from './AuthBootstrapError';
+import { handleRedirectAndSetActiveAccount, registerActiveAccountEvents } from './activeAccount';
+import { createMsalConfiguration } from './msalConfig';
+import { UserProvider } from './UserContext';
 
-export interface BootstrapDeps {
-  resolveConfig?: () => Promise<AuthConfig>;
-  createInstance?: (config: AuthConfig) => IPublicClientApplication;
+async function fetchClientConfig(): Promise<ClientConfig> {
+  const response = await fetch('/api/client-config', { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`client-config request failed with status ${response.status}`);
+  }
+  return (await response.json()) as ClientConfig;
 }
 
-/**
- * Resolves auth config, initialises MSAL, processes the redirect result and
- * renders the app inside MsalProvider. On failure renders a readable message.
- */
-export async function bootstrap(container: HTMLElement, deps: BootstrapDeps = {}): Promise<Root> {
-  const resolveConfig = deps.resolveConfig ?? resolveAuthConfig;
-  const createInstance = deps.createInstance ?? createMsalInstance;
+function BootstrapError(): JSX.Element {
+  return (
+    <main role="alert">
+      <h1>{strings.bootstrap.errorTitle}</h1>
+      <p>{strings.bootstrap.errorMessage}</p>
+    </main>
+  );
+}
+
+export async function bootstrap(
+  container: HTMLElement | null = document.getElementById('root'),
+): Promise<void> {
+  if (!container) {
+    throw new Error('Root element not found');
+  }
   const root = createRoot(container);
 
-  root.render(
-    <StrictMode>
-      <p role="status" aria-live="polite" style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
-        {strings.auth.loading}
-      </p>
-    </StrictMode>,
-  );
-
   try {
-    const config = await resolveConfig();
-    const instance = createInstance(config);
+    const clientConfig = await fetchClientConfig();
+    const instance = new PublicClientApplication(createMsalConfiguration(clientConfig));
     await instance.initialize();
-    const redirectResult = await instance.handleRedirectPromise();
-    selectActiveAccount(instance, redirectResult);
-    const loginRequest = buildLoginRequest(config);
+    registerActiveAccountEvents(instance);
+    await handleRedirectAndSetActiveAccount(instance);
 
     root.render(
       <StrictMode>
         <MsalProvider instance={instance}>
-          <AuthConfigProvider value={{ loginRequest }}>
-            <BrowserRouter>
+          <AuthConfigProvider value={clientConfig}>
+            <UserProvider>
               <App />
-            </BrowserRouter>
+            </UserProvider>
           </AuthConfigProvider>
         </MsalProvider>
       </StrictMode>,
@@ -56,10 +56,8 @@ export async function bootstrap(container: HTMLElement, deps: BootstrapDeps = {}
   } catch {
     root.render(
       <StrictMode>
-        <AuthBootstrapError />
+        <BootstrapError />
       </StrictMode>,
     );
   }
-
-  return root;
 }
