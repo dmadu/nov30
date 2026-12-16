@@ -1,11 +1,19 @@
 /**
- * Shared API types for the RAD SPA.
+ * API types shared by the SPA.
  *
- * Mirrors backend/types/domain.ts and backend/lib/error-response.ts.
- * Keep these in sync with the backend when either side changes.
+ * These mirror backend/types/domain.ts. Keep both files in sync: same names,
+ * same field names, same types. Type-only declarations, no runtime code.
  */
 
-/** Error codes used in every API error body (see docs/ARCHITECTURE.md). */
+/** Public client configuration returned by GET /api/client-config. */
+export interface ClientConfig {
+  tenantId: string;
+  spaClientId: string;
+  apiScope: string;
+  apiBaseUrl: string;
+}
+
+/** Allowed API error codes. */
 export type ApiErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -14,16 +22,7 @@ export type ApiErrorCode =
   | 'upstream_error'
   | 'server_error';
 
-export const API_ERROR_CODES: readonly ApiErrorCode[] = [
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'bad_request',
-  'upstream_error',
-  'server_error',
-];
-
-/** Shape of every non-2xx response body returned by the RAD API. */
+/** Standard API error body. */
 export interface ApiErrorBody {
   error: {
     code: ApiErrorCode;
@@ -31,91 +30,39 @@ export interface ApiErrorBody {
   };
 }
 
-/** List responses are always wrapped as {items: [...]}. */
-export interface ListResponse<T> {
-  items: T[];
-}
-
-/** Public client configuration served by GET /api/client-config. */
-export interface ClientConfig {
-  tenantId: string;
-  spaClientId: string;
-  apiScope: string;
-  apiBaseUrl: string;
-}
-
-export interface Category {
-  id: string;
-  name: string;
-  description: string;
-}
-
-export interface NewsSource {
-  id: string;
-  name: string;
-  url: string;
-  categoryId: string;
-}
-
-export interface Tool {
-  id: string;
-  name: string;
-  description: string;
-  url: string;
-  categoryId: string;
-}
-
-export interface KnowledgeBaseEntry {
-  id: string;
-  title: string;
-  summary: string;
-  url: string;
-  categoryId: string;
-}
-
+/** Lifecycle status of a placeholder project. */
 export type ProjectStatus = 'active' | 'archived';
 
+/** Workflow status of a placeholder task. */
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+
+/** Placeholder project. */
 export interface Project {
   id: string;
   name: string;
   description: string;
   status: ProjectStatus;
+  /** ISO 8601 timestamp. */
   updatedAt: string;
 }
 
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
-
+/** Placeholder task. Belongs to a Project via projectId. */
 export interface Task {
   id: string;
   projectId: string;
   title: string;
   status: TaskStatus;
+  /** ISO 8601 timestamp, or null when the task has no due date. */
   dueDate: string | null;
 }
 
-export interface DashboardUser {
-  oid: string;
-  name: string;
-  email: string;
-  roles: string[];
-}
-
+/** Payload returned by GET /api/dashboard. */
 export interface DashboardData {
-  user: DashboardUser;
+  user: {
+    oid: string;
+    name: string;
+    email: string;
+    roles: string[];
+  };
   welcomeName: string;
-}
-
-export interface DirectLineTokenResponse {
-  token: string;
-  conversationId?: string;
-  expiresIn: number;
-}
-
-export interface GraphProfile {
-  id: string;
-  displayName: string | null;
-  mail: string | null;
-  userPrincipalName: string;
-  jobTitle: string | null;
-  officeLocation: string | null;
 }
