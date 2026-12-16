@@ -1,30 +1,66 @@
-import { optionalEnv, requireEnv } from '../lib/env';
-import type { CustomConfig, RoleRequirements } from '../types/sails';
+import {
+  DEFAULT_DIRECTLINE_ENDPOINT,
+  DEFAULT_GRAPH_BASE_URL,
+  DEFAULT_GRAPH_OBO_SCOPES,
+  DEFAULT_LOG_LEVEL,
+  DEFAULT_PORT,
+  optionalEnv,
+  parseList,
+  requireEnv,
+} from '../lib/env';
 
-const roleRequirements: RoleRequirements = {};
+/**
+ * Env-backed settings, exposed as sails.config.custom.
+ */
+export interface CustomConfig {
+  port: number;
+  nodeEnv: string;
+  logLevel: string;
+  entra: {
+    tenantId: string;
+    apiClientId: string;
+    apiAudience: string[];
+    clientSecret: string;
+    spaClientId: string;
+    apiScope: string;
+  };
+  directLine: {
+    secret: string;
+    endpoint: string;
+  };
+  graph: {
+    baseUrl: string;
+    /** Default scopes for the on-behalf-of exchange (GRAPH_OBO_SCOPES). */
+    oboScopes: string[];
+  };
+  auth: {
+    roleRequirements: Record<string, string[]>;
+  };
+}
+
+const oboScopes = parseList(optionalEnv('GRAPH_OBO_SCOPES', DEFAULT_GRAPH_OBO_SCOPES));
 
 export const custom: CustomConfig = {
-  port: Number(optionalEnv('PORT', '1337')),
+  port: Number.parseInt(optionalEnv('PORT', DEFAULT_PORT), 10),
   nodeEnv: optionalEnv('NODE_ENV', 'development'),
-  logLevel: optionalEnv('LOG_LEVEL', 'info'),
+  logLevel: optionalEnv('LOG_LEVEL', DEFAULT_LOG_LEVEL),
   entra: {
     tenantId: requireEnv('ENTRA_TENANT_ID'),
     apiClientId: requireEnv('ENTRA_API_CLIENT_ID'),
-    apiAudiences: requireEnv('ENTRA_API_AUDIENCE')
-      .split(',')
-      .map((a) => a.trim())
-      .filter((a) => a.length > 0),
+    apiAudience: parseList(requireEnv('ENTRA_API_AUDIENCE')),
     clientSecret: requireEnv('ENTRA_CLIENT_SECRET'),
     spaClientId: requireEnv('ENTRA_SPA_CLIENT_ID'),
     apiScope: requireEnv('ENTRA_API_SCOPE'),
   },
   directLine: {
     secret: requireEnv('DIRECTLINE_SECRET'),
-    endpoint: optionalEnv('DIRECTLINE_ENDPOINT', 'https://directline.botframework.com/v3/directline'),
+    endpoint: optionalEnv('DIRECTLINE_ENDPOINT', DEFAULT_DIRECTLINE_ENDPOINT),
   },
-  graphBaseUrl: optionalEnv('GRAPH_BASE_URL', 'https://graph.microsoft.com/v1.0'),
+  graph: {
+    baseUrl: optionalEnv('GRAPH_BASE_URL', DEFAULT_GRAPH_BASE_URL),
+    oboScopes: oboScopes.length > 0 ? oboScopes : [DEFAULT_GRAPH_OBO_SCOPES],
+  },
   auth: {
-    // Action identity -> required roles (any-of). Empty by default.
-    roleRequirements,
+    roleRequirements: {},
   },
 };
