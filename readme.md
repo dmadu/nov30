@@ -1,33 +1,121 @@
 # RAD
 
-RAD is one Docker image with a stateless Sails.js (TypeScript) API under `/api` and the React SPA on the same origin. Users sign in with Microsoft Entra ID (federated with UTS Okta). There is no database and no session.
+RAD is a single Docker image that hosts a stateless Sails.js (TypeScript) REST API under `/api` and serves the built React SPA from the same origin.
 
-## Setup
+- Users sign in with Microsoft Entra ID single sign-on, which is federated with UTS Okta. The SPA uses MSAL (Auth Code + PKCE).
+- The API validates `Authorization: Bearer` access tokens with jose. User groups and roles in the Entra token drive authorisation.
+- An embedded Copilot panel uses SSO and page context through a Direct Line token for the signed-in user.
+- News sources, tools, the knowledge base and categories are kept in the RAD configuration file (`backend/config/rad.ts`).
+- There is no database, no session and no server-side state.
 
-1. Install Node.js 20 and run `npm ci` at the repo root.
-2. Copy `.env.example` to `.env` and fill in values. Never commit `.env`.
-3. Backend: `npm run dev -w backend`. Frontend: `npm run dev -w frontend` (proxies `/api` to port 1337).
-4. Checks: `npm run lint`, `npm run typecheck`, `npm run test`.
-5. Docker: `docker build -t rad .` then run with the env file on port 1337.
+See `docs/ARCHITECTURE.md` for the approved architecture.
+
+## Repository layout
+
+- `backend/` - Sails app (TypeScript). `tsc` compiles it to `backend/dist/`, which keeps the Sails layout.
+- `frontend/` - React 18 + Vite 5 SPA.
+- `Dockerfile` - multi-stage production image.
+- `.env.example` - documents every environment variable.
+
+The project uses npm workspaces (`backend` and `frontend`).
+
+## Local development
+
+Requirements: Node.js 20 LTS and npm.
+
+```bash
+npm ci
+cp .env.example .env   # then fill in the values
+```
+
+Root scripts run against both workspaces:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+The Vite dev server proxies `/api` to `http://localhost:1337`.
 
 ## Environment variables
 
-All variables are listed in `.env.example`. They are read only in `backend/lib/env.ts` and `backend/config/`.
+All configuration comes from runtime environment variables. Read them only through `backend/lib/env.ts` (`requireEnv` / `optionalEnv`) and `sails.config.custom`. `.env.example` lists every variable with placeholder values only.
 
-## Conventions
+`requireEnv` **fails fast at lift**: if a required variable is missing, Sails does not start and logs:
 
-- Controllers must be actions2 actions. Classic controllers are forbidden.
-- Errors are always `{error:{code,message}}` with no stack traces or tokens.
+```
+Missing required environment variable: NAME
+```
 
-## Role-based access
+Never commit `.env`. `.gitignore` and `.dockerignore` both exclude it.
 
-- Config location: `backend/config/custom.ts`, key `auth.roleRequirements` (`sails.config.custom.auth.roleRequirements`). It is not set by environment variables.
-- Key format: the Sails action identity, `<area>/<verb>`, matching the `action` in `config/routes.ts` (for example the projects list action).
-- Value: a list of role strings.
-- Semantics: any-of. A request passes if the user holds at least one listed role. Matching is exact after trimming.
-- No entry or an empty list: no role is required; a valid token is enough.
-- Default: the map is empty, so no action requires a role.
-- Order: `isAuthenticated` runs first, so a missing or invalid token returns 401 before roles are checked.
-- Denial: HTTP 403 with body `{error:{code:'forbidden', message}}`. Denials are logged with oid and action only.
-- Role source: `req.me.roles` is the deduplicated union of the token's `roles` claim (Entra app roles) and `groups` claim (group object IDs). Use group object IDs, not names, for group-based rules.
-- Implementation: policy `backend/api/policies/hasRequiredRole.ts`, helpers in `backend/lib/roles.ts`.
+## Backend conventions
+
+- **Every controller must be an actions2 action** (`friendlyName`, `description`, `inputs`, `exits`, `fn`) under `backend/api/controllers/<area>/<verb>.ts`. Classic controllers are forbidden.
+- Every route is declared explicitly in `backend/config/routes.ts`. Blueprints are off.
+- SPA routes (`GET /`, `GET /dashboard`) map to `spa/serve-index`. Add each new client route to `routes.ts`, otherwise it returns 404.
+- Error bodies are always `{ "error": { "code", "message" } }`.
+- Put shared logic in `backend/api/helpers`.
+
+## Docker
+
+The root `Dockerfile` builds one production image on `node:20-alpine` in three stages:
+
+1. `frontend-build` - `npm ci`, then `npm run build -w frontend` (Vite). Output: `frontend/dist`.
+2. `backend-build` - `npm ci`, then `npm run build -w backend` (tsc). Output: `backend/dist`, with the Sails layout and `.sailsrc`.
+3. `runtime` - backend production dependencies only (`npm ci --omit=dev --workspace=backend`), `backend/dist`, and the SPA copied into `backend/public`. It runs as `USER node`, exposes `1337`, starts with `node dist/app.js` from `/app/backend`, and has a `HEALTHCHECK` on `GET /api/health`.
+
+No secrets, `.env` files or app settings are baked into the image. The only `ENV` is the non-secret `NODE_ENV=production` default. All other configuration is injected at runtime. No database is required or defined.
+
+### Build
+
+```bash
+docker build -t rad .
+```
+
+### Run
+
+Create `.env` from `.env.example` and fill in the required variables, then run:
+
+```bash
+docker run --rm -p 1337:1337 --env-file .env rad
+```
+
+Adding `--init` gives clean signal handling, for example on Ctrl+C:
+
+```bash
+docker run --rm --init -p 1337:1337 --env-file .env rad
+```
+
+The application is then available at:
+
+- `http://localhost:1337/` and `http://localhost:1337/dashboard` - the SPA (`index.html`)
+- `http://localhost:1337/assets/*` - SPA static assets
+- `http://localhost:1337/api/health` - health check (public)
+- `http://localhost:1337/api/client-config` - public client configuration (no secrets)
+- Protected `/api/*` routes - these require `Authorization: Bearer <token>` and return 401 without it.
+
+**Missing variables:** `requireEnv` fails fast at lift. If any required variable from `.env.example` is missing, the container exits with `Missing required environment variable: NAME`.
+
+**Custom port:** if you set `PORT` to another value, map that port instead, for example `-p 8080:8080 -e PORT=8080`. The healthcheck follows `PORT`.
+
+### Health and inspection
+
+```bash
+docker ps                                   # STATUS shows (healthy) after the start period
+docker inspect rad --format '{{.Config.User}} {{json .Config.ExposedPorts}} {{json .Config.Healthcheck}}'
+docker inspect rad --format '{{json .Config.Env}}'   # no secret-bearing entries
+docker history rad                          # no secrets in any layer
+docker run --rm --entrypoint sh rad -c 'whoami; ls -a /app/backend; ls /app/node_modules | grep -E "^(typescript|mocha|vite)$" || echo "no dev deps"'
+```
+
+### Future split into separate containers
+
+The single image is structured so it can later be split into two containers:
+
+- a **frontend (static) container**: the `frontend-build` stage output (`frontend/dist`) served by a static web server or CDN
+- an **API container**: the `runtime` stage without the copy into `backend/public`
+
+Each stage is self-contained and commented in the `Dockerfile` to make that split straightforward.
