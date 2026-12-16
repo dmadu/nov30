@@ -1,4 +1,7 @@
-// The only backend module (with config/) allowed to read process.env.
+/**
+ * Environment access. This module and config/ are the only places allowed to
+ * read process.env. Everything else reads settings through sails.config.
+ */
 
 export function requireEnv(name: string): string {
   const value = process.env[name];
@@ -10,50 +13,25 @@ export function requireEnv(name: string): string {
 
 export function optionalEnv(name: string, defaultValue: string): string {
   const value = process.env[name];
-  return value === undefined || value.trim() === '' ? defaultValue : value.trim();
-}
-
-export function parseList(value: string): string[] {
-  return [...new Set(value.split(',').map((s) => s.trim()).filter((s) => s.length > 0))];
-}
-
-export interface CustomConfig {
-  port: number;
-  nodeEnv: string;
-  logLevel: string;
-  entraTenantId: string;
-  entraApiClientId: string;
-  entraApiAudience: string;
-  entraApiAudiences: string[];
-  entraSpaClientId: string;
-  entraApiScope: string;
-  entraClientSecret: string;
-  directLineSecret: string;
-  directLineEndpoint: string;
-  graphBaseUrl: string;
-  apiBaseUrl: string;
-}
-
-export function loadEnv(): CustomConfig {
-  const entraApiAudience = requireEnv('ENTRA_API_AUDIENCE');
-  const entraApiAudiences = parseList(entraApiAudience);
-  if (entraApiAudiences.length === 0) {
-    throw new Error('Missing required environment variable: ENTRA_API_AUDIENCE');
+  if (value === undefined || value.trim() === '') {
+    return defaultValue;
   }
-  return {
-    port: Number(optionalEnv('PORT', '1337')),
-    nodeEnv: optionalEnv('NODE_ENV', 'development'),
-    logLevel: optionalEnv('LOG_LEVEL', 'info'),
-    entraTenantId: requireEnv('ENTRA_TENANT_ID'),
-    entraApiClientId: requireEnv('ENTRA_API_CLIENT_ID'),
-    entraApiAudience,
-    entraApiAudiences,
-    entraSpaClientId: requireEnv('ENTRA_SPA_CLIENT_ID'),
-    entraApiScope: requireEnv('ENTRA_API_SCOPE'),
-    entraClientSecret: optionalEnv('ENTRA_CLIENT_SECRET', ''),
-    directLineSecret: optionalEnv('DIRECTLINE_SECRET', ''),
-    directLineEndpoint: optionalEnv('DIRECTLINE_ENDPOINT', 'https://directline.botframework.com/v3/directline'),
-    graphBaseUrl: optionalEnv('GRAPH_BASE_URL', 'https://graph.microsoft.com/v1.0'),
-    apiBaseUrl: '/api',
-  };
+  return value.trim();
 }
+
+/**
+ * Splits a comma-separated value into trimmed, non-empty, de-duplicated items.
+ */
+export function parseList(value: string): string[] {
+  const items = value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  return Array.from(new Set(items));
+}
+
+export const DEFAULT_PORT = '1337';
+export const DEFAULT_LOG_LEVEL = 'info';
+export const DEFAULT_DIRECTLINE_ENDPOINT = 'https://directline.botframework.com/v3/directline';
+export const DEFAULT_GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0';
+export const DEFAULT_GRAPH_OBO_SCOPES = 'https://graph.microsoft.com/User.Read';
