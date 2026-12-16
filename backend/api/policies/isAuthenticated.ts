@@ -1,35 +1,32 @@
-// Validates the Bearer token from the Authorization header only and sets req.me.
+import type { Request, Response } from 'express';
+
+const BEARER = /^Bearer\s+(\S+)$/i;
+
+/**
+ * Validates the Bearer token and sets req.me. Roles are normalised in lib/roles.ts
+ * via the verify-access-token helper.
+ */
 export = async function isAuthenticated(
-  req: SailsRequest,
-  res: SailsResponse,
-  proceed: () => void,
-): Promise<void> {
-  const route = `${req.method} ${req.path}`;
-  const reject = (): void => {
-    sails.log.verbose(`isAuthenticated: rejected route=${route}`);
-    return res.unauthorized();
-  };
-
+  req: Request,
+  res: Response,
+  proceed: () => unknown,
+): Promise<unknown> {
   const header = req.headers.authorization;
-  if (typeof header !== 'string') {
-    return reject();
+  const match = typeof header === 'string' ? BEARER.exec(header.trim()) : null;
+  if (!match) {
+    return res.unauthorized('A valid bearer token is required.');
   }
-  const parts = header.trim().split(/\s+/);
-  if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer' || parts[1].length === 0) {
-    return reject();
-  }
-
-  let me: UserIdentityType | null;
   try {
-    me = await sails.helpers.verifyAccessToken.with({ token: parts[1] }).tolerate('invalidToken', () => null);
+    const identity = await sails.helpers.verifyAccessToken
+      .with({ token: match[1] })
+      .tolerate('invalid', () => null);
+    if (!identity) {
+      sails.log.info('Rejected invalid access token', { action: req.options?.action ?? '' });
+      return res.unauthorized('The access token is invalid or expired.');
+    }
+    req.me = identity;
+    return proceed();
   } catch {
-    return reject();
+    return res.unauthorized('The access token is invalid or expired.');
   }
-  if (!me) {
-    return reject();
-  }
-
-  req.me = me;
-  sails.log.verbose(`isAuthenticated: ok oid=${me.oid} route=${route}`);
-  return proceed();
 };

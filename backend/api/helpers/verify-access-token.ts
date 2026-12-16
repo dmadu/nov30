@@ -1,66 +1,59 @@
 import { jwtVerify, type JWTPayload } from 'jose';
-import { jwks } from '../../lib/jwks';
+import { getJwks } from '../../lib/jwks';
+import { normaliseRoles } from '../../lib/roles';
 import type { UserIdentity } from '../../types/domain';
 
-function firstNonEmpty(...values: unknown[]): string {
-  for (const v of values) {
-    if (typeof v === 'string' && v.trim() !== '') {
-      return v;
-    }
-  }
-  return '';
+interface Inputs {
+  token: string;
 }
 
-function stringEntries(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : [];
+interface Exits {
+  success: (identity: UserIdentity) => unknown;
+  invalid: () => unknown;
 }
 
-function toIdentity(payload: JWTPayload, token: string): UserIdentity | null {
-  if (typeof payload.oid !== 'string' || payload.oid === '') {
-    return null;
-  }
-  return {
-    oid: payload.oid,
-    tid: typeof payload.tid === 'string' ? payload.tid : '',
-    name: typeof payload.name === 'string' ? payload.name : '',
-    email: firstNonEmpty(payload.preferred_username, payload.email, payload.upn),
-    roles: [...new Set([...stringEntries(payload.roles), ...stringEntries(payload.groups)])],
-    rawToken: token,
-  };
+function claimString(payload: JWTPayload, name: string): string {
+  const value = payload[name];
+  return typeof value === 'string' ? value : '';
 }
 
 export = {
   friendlyName: 'Verify access token',
-  description: 'Verify an Entra access token with jose and map its claims to a UserIdentity.',
+  description: 'Validate an Entra access token and map its claims to a UserIdentity.',
   inputs: {
-    token: { type: 'string', required: true, description: 'Raw Bearer token.' },
+    token: { type: 'string', required: true },
   },
   exits: {
-    success: { description: 'Token is valid.' },
-    invalidToken: { description: 'Token is missing, malformed, expired or not trusted.' },
+    success: { description: 'Token valid.' },
+    invalid: { description: 'Token missing, malformed, expired or not trusted.' },
   },
-  fn: async function (
-    inputs: { token: string },
-    exits: { success: (identity: UserIdentity) => void; invalidToken: () => void },
-  ): Promise<void> {
-    const { entraTenantId, entraApiAudiences } = sails.config.custom;
-    let payload: JWTPayload;
+  fn: async function (inputs: Inputs, exits: Exits): Promise<unknown> {
+    const { tenantId, apiAudiences } = sails.config.custom.entra;
     try {
-      const result = await jwtVerify(inputs.token, jwks.getKeySet(entraTenantId), {
+      const { payload } = await jwtVerify(inputs.token, getJwks(tenantId), {
         algorithms: ['RS256'],
-        issuer: `https://login.microsoftonline.com/${entraTenantId}/v2.0`,
-        audience: entraApiAudiences,
+        issuer: `https://login.microsoftonline.com/${tenantId}/v2.0`,
+        audience: apiAudiences,
         clockTolerance: 60,
       });
-      payload = result.payload;
+      const oid = claimString(payload, 'oid');
+      if (!oid) {
+        return exits.invalid();
+      }
+      const identity: UserIdentity = {
+        oid,
+        tid: claimString(payload, 'tid'),
+        name: claimString(payload, 'name'),
+        email:
+          claimString(payload, 'preferred_username') ||
+          claimString(payload, 'email') ||
+          claimString(payload, 'upn'),
+        roles: normaliseRoles(payload),
+        rawToken: inputs.token,
+      };
+      return exits.success(identity);
     } catch {
-      // jose error details are intentionally discarded.
-      return exits.invalidToken();
+      return exits.invalid();
     }
-    const identity = toIdentity(payload, inputs.token);
-    if (!identity) {
-      return exits.invalidToken();
-    }
-    return exits.success(identity);
   },
 };
