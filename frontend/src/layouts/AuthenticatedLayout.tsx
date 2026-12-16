@@ -1,16 +1,23 @@
 import { Outlet } from 'react-router-dom';
+import { RequireAuth } from '../components/RequireAuth';
+import { UserProvider } from '../auth/UserContext';
+import { ChatProvider } from '../chat/ChatContext';
+import { ChatBubble } from '../chat/ChatBubble';
 
 /**
- * Layout route for authenticated pages. It is nested under AppLayout (the root
- * shell), so it deliberately adds no header or shell markup of its own.
- *
- * It will later host the Copilot chat bubble; no chat UI is implemented yet.
+ * Layout for every authenticated route. Guards access with RequireAuth, provides the
+ * current user context, and mounts the shared Copilot chat state and bubble once.
  */
 export function AuthenticatedLayout(): JSX.Element {
   return (
-    <div className="authenticated-layout" data-testid="authenticated-layout">
-      <Outlet />
-    </div>
+    <RequireAuth>
+      <UserProvider>
+        <ChatProvider>
+          <Outlet />
+          <ChatBubble />
+        </ChatProvider>
+      </UserProvider>
+    </RequireAuth>
   );
 }
 
