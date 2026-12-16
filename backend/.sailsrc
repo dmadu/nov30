@@ -1,4 +1,7 @@
 {
+  "generators": {
+    "modules": {}
+  },
   "hooks": {
     "session": false,
     "orm": false,
